@@ -25,11 +25,11 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    // 3. does this user have at least one of those roles, in any department?
+    // 3. does this user have one of those roles?
     const request = context.switchToHttp().getRequest<Request>();
-    const match = await this.prisma.userDepartmentRole.findFirst({
+    const match = await this.prisma.user.findFirst({
       where: {
-        userId: request.session.userId,
+        id: request.session.userId,
         role: { name: { in: roles } },
       },
     });

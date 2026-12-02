@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
-import { RoleResponseDto } from './dto/role-response.dto.js';
+import { RoleSummaryDto } from './dto/role-summary.dto.js';
 import { RolesService } from './roles.service.js';
 
 @Controller('roles')
@@ -8,8 +8,8 @@ export class RolesController {
     constructor(private readonly rolesService: RolesService) {}
 
     @Get()
-    @ApiOkResponse({ type: [RoleResponseDto] })
-    findAll(): Promise<RoleResponseDto[]> {
+    @ApiOkResponse({ type: [RoleSummaryDto] })
+    findAll(): Promise<RoleSummaryDto[]> {
         return this.rolesService.findAll();
     }
 }
