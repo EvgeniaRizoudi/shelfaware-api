@@ -11,6 +11,23 @@ import { LoginDto } from './dto/login.dto.js';
 import { randomBytes } from 'node:crypto';
 import { ForgotDto } from './dto/forgot.dto.js';
 import { ResetDto } from './dto/reset.dto.js';
+import { CurrentUserDto } from './dto/current-user.dto.js';
+
+const currentUserSelect = {
+  id: true,
+  email: true,
+  name: true,
+  departmentRoles: {
+    select: {
+      userId: true,
+      departmentId: true,
+      roleId: true,
+      department: { select: { id: true, name: true, parentId: true } },
+      role: { select: { id: true, name: true } },
+    },
+  },
+  positions: { select: { id: true, name: true } },
+} as const;
 
 @Injectable()
 export class AuthService {
@@ -19,7 +36,7 @@ export class AuthService {
     private readonly mail: MailService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  async register(dto: RegisterDto): Promise<CurrentUserDto> {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -64,12 +81,7 @@ export class AuthService {
         departmentRoles: { create: dto.departmentRoles },
         positions: { connect: positionIds.map((id) => ({ id })) },
       },
-      include: {
-        departmentRoles: {
-          include: { department: true, role: true },
-        },
-        positions: true,
-      },
+      select: currentUserSelect,
     });
 
     return {
@@ -81,13 +93,10 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto): Promise<CurrentUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
-      include: {
-        departmentRoles: { include: { department: true, role: true } },
-        positions: true,
-      },
+      select: { ...currentUserSelect, password: true },
     });
     if (!user) {
       throw new UnauthorizedException('validation.invalid_credentials');
@@ -105,13 +114,10 @@ export class AuthService {
     };
   }
 
-  async getCurrentUser(userId: number) {
+  async getCurrentUser(userId: number): Promise<CurrentUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: {
-        departmentRoles: { include: { department: true, role: true } },
-        positions: true,
-      },
+      select: currentUserSelect,
     });
     if (!user) {
       throw new UnauthorizedException();
