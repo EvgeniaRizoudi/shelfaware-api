@@ -4,6 +4,8 @@ import { ValidationPipe } from '@nestjs/common';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { ValidationError } from 'class-validator';
 import session from 'express-session';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 
 function collect(
   errors: ValidationError[],
@@ -37,6 +39,13 @@ async function bootstrap() {
       },
     }),
   );
+  app.useGlobalFilters(new AllExceptionsFilter());
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder().setTitle('ShelfAware API').build();
+    SwaggerModule.setup('docs/api', app, () =>
+      SwaggerModule.createDocument(app, config),
+    );
+  }
   app.enableCors({ origin: 'http://localhost:5173', credentials: true });
   app.use(
     session({

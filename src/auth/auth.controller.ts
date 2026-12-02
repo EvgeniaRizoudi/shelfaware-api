@@ -6,6 +6,8 @@ import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import type { Request } from 'express';
 import { UnauthorizedException } from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { CurrentUserDto } from './dto/current-user.dto.js';
 
 declare module 'express-session' {
   interface SessionData {
@@ -18,23 +20,26 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('register')
-  async register(@Body() registerDto: RegisterDto) {
+  @ApiCreatedResponse({ type: CurrentUserDto })
+  async register(@Body() registerDto: RegisterDto): Promise<CurrentUserDto> {
     return this.auth.register(registerDto);
   }
 
   @Post('login')
+  @ApiCreatedResponse({ type: CurrentUserDto })
   async login(
     @Body()
     loginDto: LoginDto,
     @Req() req: Request,
-  ) {
+  ): Promise<CurrentUserDto> {
     const user = await this.auth.login(loginDto);
     req.session.userId = user.id;
     return user;
   }
 
   @Get('current-user')
-  async currentUser(@Req() req: Request) {
+  @ApiOkResponse({ type: CurrentUserDto })
+  async currentUser(@Req() req: Request): Promise<CurrentUserDto> {
     if (!req.session.userId) {
       throw new UnauthorizedException();
     }

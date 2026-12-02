@@ -7,6 +7,7 @@ import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma.service.js';
 import { UpdateProfileDto } from './dto/user-profile.dto.js';
 import { AuthService } from '../auth/auth.service.js';
+import { CurrentUserDto } from '../auth/dto/current-user.dto.js';
 
 @Injectable()
 export class UserService {
@@ -15,7 +16,10 @@ export class UserService {
     private readonly authService: AuthService,
   ) {}
 
-  async updateProfile(userId: number, dto: UpdateProfileDto) {
+  async updateProfile(
+    userId: number,
+    dto: UpdateProfileDto,
+  ): Promise<CurrentUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
