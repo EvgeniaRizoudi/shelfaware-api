@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   UnprocessableEntityException,
   UnauthorizedException,
@@ -12,21 +13,15 @@ import { randomBytes } from 'node:crypto';
 import { ForgotDto } from './dto/forgot.dto.js';
 import { ResetDto } from './dto/reset.dto.js';
 import { CurrentUserDto } from './dto/current-user.dto.js';
+import { canRegister, getPlacementErrors } from './register-rules.js';
 
 const currentUserSelect = {
   id: true,
   email: true,
   name: true,
-  departmentRoles: {
-    select: {
-      userId: true,
-      departmentId: true,
-      roleId: true,
-      department: { select: { id: true, name: true, parentId: true } },
-      role: { select: { id: true, name: true } },
-    },
-  },
-  positions: { select: { id: true, name: true } },
+  role: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true } },
+  position: { select: { id: true, name: true } },
 } as const;
 
 @Injectable()
@@ -36,7 +31,10 @@ export class AuthService {
     private readonly mail: MailService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<CurrentUserDto> {
+  async register(
+    dto: RegisterDto,
+    registrarId: number,
+  ): Promise<CurrentUserDto> {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -46,40 +44,63 @@ export class AuthService {
         errors: { email: ['Email already in use'] },
       });
     }
-    const positionIds = [...new Set(dto.positionIds)];
-    const positions = await this.prisma.position.findMany({
-      where: { id: { in: positionIds } },
-    });
-    if (positions.length !== positionIds.length) {
+    const [role, position, registrar] = await Promise.all([
+      this.prisma.role.findUnique({ where: { id: dto.roleId } }),
+      this.prisma.position.findUnique({
+        where: { id: dto.positionId },
+        include: { role: { select: { name: true } } },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: registrarId },
+        select: { departmentId: true, role: { select: { name: true } } },
+      }),
+    ]);
+    if (!registrar) {
+      throw new UnauthorizedException();
+    }
+    if (!role || !position) {
       throw new UnprocessableEntityException({
         message: 'Validation failed',
-        errors: { positionIds: ['This position doesnt exist'] },
-      });
-    }
-    for (const pair of dto.departmentRoles) {
-      const allowed = await this.prisma.department.findFirst({
-        where: {
-          id: pair.departmentId,
-          roles: { some: { id: pair.roleId } },
+        errors: {
+          ...(!role && { roleId: ['validation.invalid_selection'] }),
+          ...(!position && { positionId: ['validation.invalid_selection'] }),
         },
       });
-      if (!allowed) {
-        throw new UnprocessableEntityException({
-          message: 'Validation failed',
-          errors: {
-            departmentRoles: ['This role is not allowed in this department'],
-          },
-        });
-      }
     }
+    const newUser = {
+      roleName: role.name,
+      departmentId: dto.departmentId ?? null,
+      positionDepartmentId: position.departmentId,
+      positionRoleName: position.role.name,
+    };
+    const placementErrors = getPlacementErrors(newUser);
+    if (Object.keys(placementErrors).length > 0) {
+      throw new UnprocessableEntityException({
+        message: 'Validation failed',
+        errors: placementErrors,
+      });
+    }
+    if (
+      !canRegister(
+        {
+          roleName: registrar.role.name,
+          departmentId: registrar.departmentId,
+        },
+        newUser,
+      )
+    ) {
+      throw new ForbiddenException();
+    }
+
     const hash = await argon2.hash(dto.password);
     const user = await this.prisma.user.create({
       data: {
         name: dto.name,
         email: dto.email,
         password: hash,
-        departmentRoles: { create: dto.departmentRoles },
-        positions: { connect: positionIds.map((id) => ({ id })) },
+        roleId: role.id,
+        departmentId: newUser.departmentId,
+        positionId: position.id,
       },
       select: currentUserSelect,
     });
@@ -88,8 +109,9 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
-      departmentRoles: user.departmentRoles,
-      positions: user.positions,
+      role: user.role,
+      department: user.department,
+      position: user.position,
     };
   }
 
@@ -109,8 +131,9 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
-      departmentRoles: user.departmentRoles,
-      positions: user.positions,
+      role: user.role,
+      department: user.department,
+      position: user.position,
     };
   }
 
@@ -126,8 +149,9 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
-      departmentRoles: user.departmentRoles,
-      positions: user.positions,
+      role: user.role,
+      department: user.department,
+      position: user.position,
     };
   }
 
