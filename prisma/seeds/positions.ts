@@ -5,47 +5,43 @@ import { ROLE } from './roles.js';
 const D = DEPARTMENT;
 const R = ROLE;
 
-const KITCHEN_LINES = [D.COLD, D.HOT, D.BREAKFAST, D.BUTCHER, D.PASTRY, D.TAVERN_KITCHEN];
-const SERVICE_POINTS = [D.MAIN_BAR, D.POOL_BAR, D.MAIN_RESTAURANT, D.TAVERN_BAR];
+export const POSITION = {
+    ADMIN: 1,
+    STOREKEEPER: 2,
+} as const;
 
-// A position is a job title. It exists once and lists the departments where it can be chosen.
 const positions = [
-    // kitchen
-    { id: 1, name: "Chef", departments: KITCHEN_LINES, roles: [R.KITCHEN_MANAGER] },
-    { id: 2, name: "Sous Chef", departments: KITCHEN_LINES, roles: [R.KITCHEN_MANAGER] },
-    { id: 3, name: "Cook", departments: KITCHEN_LINES, roles: [R.KITCHEN] },
-    { id: 4, name: "Pastry Chef", departments: [D.PASTRY], roles: [R.KITCHEN] },
-    { id: 5, name: "Butcher", departments: [D.BUTCHER], roles: [R.KITCHEN] },
-    { id: 6, name: "Dishwasher", departments: [D.DISHES], roles: [R.KITCHEN] },
+    { id: POSITION.ADMIN, name: "Admin", departmentId: null, roleId: R.ADMIN },
+    { id: POSITION.STOREKEEPER, name: "Storekeeper", departmentId: null, roleId: R.STOREKEEPER },
 
-    // service
-    { id: 7, name: "Waiter", departments: [D.MAIN_RESTAURANT, D.POOL_BAR, D.TAVERN_BAR], roles: [R.SERVICE] },
-    { id: 8, name: "Bartender", departments: SERVICE_POINTS, roles: [R.SERVICE] },
-    { id: 9, name: "Service Manager", departments: [D.BEVERAGE], roles: [R.SERVICE_MANAGER] },
+    { id: 3, name: "Chef", departmentId: D.KITCHEN, roleId: R.MANAGER },
+    { id: 4, name: "Sous Chef", departmentId: D.KITCHEN, roleId: R.MANAGER },
+    { id: 5, name: "Cook (Breakfast)", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 6, name: "Cook (Cold)", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 7, name: "Cook (Hot)", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 8, name: "Cook (Veggies)", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 9, name: "Cook (Restaurants)", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 10, name: "Butcher", departmentId: D.KITCHEN, roleId: R.STAFF },
+    { id: 11, name: "Dish Head", departmentId: D.KITCHEN, roleId: R.STAFF },
 
-    // management and support
-    { id: 10, name: "FnB Manager", departments: [D.FOOD, D.BEVERAGE], roles: [R.SERVICE_MANAGER, R.KITCHEN_MANAGER] },
-    { id: 11, name: "Storekeeper", departments: [D.STORAGE], roles: [R.STOREKEEPER] },
-    { id: 12, name: "Admin", departments: [D.ADMINISTRATION], roles: [R.ADMIN] },
+    { id: 12, name: "Pastry Chef", departmentId: D.PASTRY, roleId: R.MANAGER },
+    { id: 16, name: "Pastry Cook", departmentId: D.PASTRY, roleId: R.STAFF },
+
+    { id: 13, name: "Barman (Main Bar)", departmentId: D.BAR, roleId: R.STAFF },
+    { id: 14, name: "Barman (Other Bars)", departmentId: D.BAR, roleId: R.STAFF },
+    { id: 15, name: "F&B Manager", departmentId: D.BAR, roleId: R.MANAGER },
 ];
 
 export async function seedPositions(prisma: PrismaClient) {
     for (const position of positions) {
-        const departmentIds = position.departments.map((id) => ({ id }));
-        const roleIds = position.roles.map((id) => ({ id }));
         await prisma.position.upsert({
             where: { id: position.id },
             update: {
                 name: position.name,
-                departments: { set: departmentIds },
-                roles: { set: roleIds },
+                departmentId: position.departmentId,
+                roleId: position.roleId,
             },
-            create: {
-                id: position.id,
-                name: position.name,
-                departments: { connect: departmentIds },
-                roles: { connect: roleIds },
-            },
+            create: position,
         });
     }
 }

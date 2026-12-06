@@ -13,52 +13,42 @@ datasource db {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique
-  password  String
-  name      String?
-  positions Position[]
-  departmentRoles     UserDepartmentRole[]
-  passwordTokens      PasswordToken[]
-  createdAt DateTime @default(now())
+  id             Int             @id @default(autoincrement())
+  email          String          @unique
+  password       String
+  name           String?
+  roleId         Int
+  role           Role            @relation(fields: [roleId], references: [id])
+  departmentId   Int?
+  department     Department?     @relation(fields: [departmentId], references: [id])
+  positionId     Int
+  position       Position        @relation(fields: [positionId], references: [id])
+  passwordTokens PasswordToken[]
+  createdAt      DateTime        @default(now())
 }
 
 model Department {
-  id        Int                  @id @default(autoincrement())
-  name      String               @unique
-  parentId  Int?
-  parent    Department?          @relation("DepartmentTree", fields: [parentId], references: [id])
-  children  Department[]         @relation("DepartmentTree")
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
   positions Position[]
-  roles     Role[]
-  users     UserDepartmentRole[]
+  users     User[]
 }
 
 model Role {
-  id          Int                  @id @default(autoincrement())
-  name        String               @unique
-  departments Department[]
-  positions   Position[]
-  users       UserDepartmentRole[]
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  users     User[]
+  positions Position[]
 }
 
 model Position {
-  id          Int          @id @default(autoincrement())
-  name        String       @unique
-  departments Department[]
-  roles       Role[]
-  users       User[]
-}
-
-model UserDepartmentRole {
-  userId       Int
-  departmentId Int
+  id           Int         @id @default(autoincrement())
+  name         String      @unique
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
   roleId       Int
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  department   Department @relation(fields: [departmentId], references: [id])
-  role         Role       @relation(fields: [roleId], references: [id])
-
-  @@id([userId, departmentId, roleId])
+  role         Role        @relation(fields: [roleId], references: [id])
+  users        User[]
 }
 
 model PasswordToken {

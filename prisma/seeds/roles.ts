@@ -1,21 +1,18 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
+import { ROLE_NAME } from '../../src/roles/role-names.js';
 
 export const ROLE = {
     ADMIN: 1,
-    KITCHEN: 2,
-    KITCHEN_MANAGER: 3,
-    SERVICE: 4,
-    SERVICE_MANAGER: 5,
-    STOREKEEPER: 6,
+    STOREKEEPER: 2,
+    MANAGER: 3,
+    STAFF: 4,
 } as const;
 
 const roles = [
-    { id: ROLE.ADMIN, name: "admin" },
-    { id: ROLE.KITCHEN, name: "kitchen" },
-    { id: ROLE.KITCHEN_MANAGER, name: "Kitchen Manager" },
-    { id: ROLE.SERVICE, name: "service" },
-    { id: ROLE.SERVICE_MANAGER, name: "Service Manager" },
-    { id: ROLE.STOREKEEPER, name: "storekeeper" },
+    { id: ROLE.ADMIN, name: ROLE_NAME.ADMIN },
+    { id: ROLE.STOREKEEPER, name: ROLE_NAME.STOREKEEPER },
+    { id: ROLE.MANAGER, name: ROLE_NAME.MANAGER },
+    { id: ROLE.STAFF, name: ROLE_NAME.STAFF },
 ];
 
 export async function seedRoles(prisma: PrismaClient) {

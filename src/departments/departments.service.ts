@@ -11,9 +11,7 @@ export class DepartmentsService {
             select: {
                 id: true,
                 name: true,
-                parentId: true,
                 positions: { select: { id: true, name: true } },
-                roles: { select: { id: true, name: true } },
             },
         });
     }
