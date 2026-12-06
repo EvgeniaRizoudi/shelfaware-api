@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "ItemType" ADD COLUMN     "nameEl" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "ItemType" ALTER COLUMN "nameEl" DROP DEFAULT;

@@ -4,6 +4,9 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import { seedRoles } from './seeds/roles.js';
 import { seedDepartments } from './seeds/departments.js';
 import { seedPositions } from './seeds/positions.js';
+import { seedCategories, seedSubcategories, seedItems, seedItemVariants } from './seeds/items.js';
+import { seedWeekdays } from './seeds/weekdays.js';
+import { seedUnits, seedPurchaseUnits, seedStorageLocations, seedBrands } from './seeds/lookups.js';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -13,6 +16,15 @@ async function main() {
   await seedRoles(prisma);
   await seedDepartments(prisma);
   await seedPositions(prisma);
+  await seedUnits(prisma);
+  await seedPurchaseUnits(prisma);
+  await seedStorageLocations(prisma);
+  await seedBrands(prisma);
+  await seedWeekdays(prisma);
+  await seedCategories(prisma);
+  await seedSubcategories(prisma);
+  await seedItems(prisma);
+  await seedItemVariants(prisma);
 }
 
 main()
