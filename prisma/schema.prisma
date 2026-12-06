@@ -59,3 +59,143 @@ model PasswordToken {
   createdAt DateTime @default(now())
   expiresAt DateTime
 }
+
+model Unit {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique
+  nameEn       String
+  nameEl       String
+  dimension    String
+  factorToBase Float
+  baseUnit     String
+  variants     ItemVariant[]
+}
+
+model PurchaseUnit {
+  id       Int           @id @default(autoincrement())
+  nameEn   String        @unique
+  nameEl   String
+  variants ItemVariant[]
+}
+
+model StorageLocation {
+  id                  Int    @id @default(autoincrement())
+  code                String @unique
+  nameEn              String
+  nameEl              String
+  generalEn           String
+  generalEl           String
+  temperatureGuidance String
+  status              String
+  items               Item[]
+}
+
+model Brand {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique
+  nameEn       String
+  nameEl       String
+  verification String
+  variants     ItemVariant[]
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  code          String        @unique
+  nameEn        String
+  nameEl        String
+  subcategories Subcategory[]
+  items         Item[]
+}
+
+model Subcategory {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique
+  nameEn     String
+  nameEl     String
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
+  items      Item[]
+}
+
+model ItemType {
+  id     Int    @id @default(autoincrement())
+  nameEn String @unique
+  nameEl String
+  items  Item[]
+}
+
+model Item {
+  id                Int             @id @default(autoincrement())
+  code              String          @unique
+  nameEn            String
+  nameEl            String
+  categoryId        Int
+  category          Category        @relation(fields: [categoryId], references: [id])
+  subcategoryId     Int
+  subcategory       Subcategory     @relation(fields: [subcategoryId], references: [id])
+  itemTypeId        Int
+  itemType          ItemType        @relation(fields: [itemTypeId], references: [id])
+  defaultStorageId  Int
+  defaultStorage    StorageLocation @relation(fields: [defaultStorageId], references: [id])
+  allergenHints     String
+  dietaryHint       String
+  isPerishable      Boolean
+  hasExpiryTracking Boolean
+  hasBatchTracking  Boolean
+  storageNote       String?
+  variants          ItemVariant[]
+}
+
+model ItemVariant {
+  id              Int               @id @default(autoincrement())
+  code            String            @unique
+  itemId          Int
+  item            Item              @relation(fields: [itemId], references: [id])
+  brandId         Int
+  brand           Brand             @relation(fields: [brandId], references: [id])
+  purchaseUnitId  Int
+  purchaseUnit    PurchaseUnit      @relation(fields: [purchaseUnitId], references: [id])
+  packageQuantity Decimal           @db.Decimal(10, 3)
+  unitId          Int
+  unit            Unit              @relation(fields: [unitId], references: [id])
+  estimatedCost   Decimal           @db.Decimal(10, 2)
+  priceBasis      String
+  minStock        Float?
+  reorderPoint    Float?
+  suppliers       SupplierProduct[]
+}
+
+model Supplier {
+  id            Int               @id @default(autoincrement())
+  code          String            @unique
+  name          String
+  phone         String?
+  email         String?
+  contactPerson String?
+  address       String?
+  taxId         String?
+  paymentTerms  String?
+  deliveryDays  Weekday[]
+  notes         String?
+  products      SupplierProduct[]
+}
+
+model SupplierProduct {
+  id            Int         @id @default(autoincrement())
+  supplierId    Int
+  supplier      Supplier    @relation(fields: [supplierId], references: [id])
+  itemVariantId Int
+  itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
+  supplierSku   String?
+  actualCost    Decimal?    @db.Decimal(10, 2)
+
+  @@unique([supplierId, itemVariantId])
+}
+
+model Weekday {
+  id        Int        @id
+  nameEn    String     @unique
+  nameEl    String
+  suppliers Supplier[]
+}
