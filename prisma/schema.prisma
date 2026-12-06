@@ -24,6 +24,7 @@ model User {
   positionId     Int
   position       Position        @relation(fields: [positionId], references: [id])
   passwordTokens PasswordToken[]
+  isActive       Boolean         @default(true)
   createdAt      DateTime        @default(now())
 }
 

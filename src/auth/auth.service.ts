@@ -118,7 +118,7 @@ export class AuthService {
   async login(dto: LoginDto): Promise<CurrentUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
-      select: { ...currentUserSelect, password: true },
+      select: { ...currentUserSelect, password: true, isActive: true },
     });
     if (!user) {
       throw new UnauthorizedException('validation.invalid_credentials');
@@ -126,6 +126,9 @@ export class AuthService {
     const ok = await argon2.verify(user.password, dto.password);
     if (!ok) {
       throw new UnauthorizedException('validation.invalid_credentials');
+    }
+    if (!user.isActive) {
+      throw new UnauthorizedException('validation.account_deactivated');
     }
     return {
       id: user.id,
@@ -140,9 +143,9 @@ export class AuthService {
   async getCurrentUser(userId: number): Promise<CurrentUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: currentUserSelect,
+      select: { ...currentUserSelect, isActive: true },
     });
-    if (!user) {
+    if (!user?.isActive) {
       throw new UnauthorizedException();
     }
     return {
