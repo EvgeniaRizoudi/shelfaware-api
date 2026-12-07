@@ -6,6 +6,7 @@ import { seedDepartments } from './seeds/departments.js';
 import { seedPositions } from './seeds/positions.js';
 import { seedCategories, seedSubcategories, seedItems, seedItemVariants } from './seeds/items.js';
 import { seedWeekdays } from './seeds/weekdays.js';
+import { seedPositionSuggestions } from './seeds/suggestions.js';
 import { seedUnits, seedPurchaseUnits, seedStorageLocations, seedBrands } from './seeds/lookups.js';
 
 const prisma = new PrismaClient({
@@ -25,6 +26,7 @@ async function main() {
   await seedSubcategories(prisma);
   await seedItems(prisma);
   await seedItemVariants(prisma);
+  await seedPositionSuggestions(prisma);
 }
 
 main()

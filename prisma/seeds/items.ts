@@ -127,8 +127,8 @@ export async function seedItemVariants(prisma: PrismaClient) {
             unitId: unitIds.get(row['Quantity unit'])!,
             estimatedCost: row['Est. purchase cost EUR ex VAT'],
             priceBasis: row['Price basis'],
-            minStock: toOptionalNumber(row['Min stock (purchase units)']),
-            reorderPoint: toOptionalNumber(row['Reorder point (purchase units)']),
+            minStock: toOptionalNumber(row['Min stock (purchase units)']) ?? undefined,
+            reorderPoint: toOptionalNumber(row['Reorder point (purchase units)']) ?? undefined,
         };
         await prisma.itemVariant.upsert({
             where: { code: row['variant_id'] },
