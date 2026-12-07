@@ -149,6 +149,7 @@ model Item {
   hasExpiryTracking Boolean
   hasBatchTracking  Boolean
   storageNote       String?
+  pieceWeight       Decimal?                @db.Decimal(8, 4)
   variants          ItemVariant[]
   suggestedFor      PositionSuggestedItem[]
 }
@@ -230,7 +231,7 @@ model StockMovement {
   itemVariantId Int
   itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
   type          String
-  quantity      Decimal     @db.Decimal(10, 3)
+  quantity      Decimal     @db.Decimal(14, 6)
   reference     String?
   userId        Int?
   user          User?       @relation(fields: [userId], references: [id])
