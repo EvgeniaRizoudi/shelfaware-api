@@ -7,6 +7,7 @@ import { PositionsModule } from './positions/positions.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { UserModule } from './users/user.modules.js';
 import { StorageAreasModule } from './storage-areas/storage-areas.module.js';
+import { TakesModule } from './takes/takes.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -26,6 +27,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     RolesModule,
     UserModule,
     StorageAreasModule,
+    TakesModule,
   ],
 })
 export class AppModule {}

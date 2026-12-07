@@ -5,5 +5,6 @@ import { StorageAreasService } from './storage-areas.service.js';
 @Module({
   controllers: [StorageAreasController],
   providers: [StorageAreasService],
+  exports: [StorageAreasService],
 })
 export class StorageAreasModule {}

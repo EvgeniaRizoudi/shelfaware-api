@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma.service.js';
 import { StorageAreaDto } from './dto/storage-area.dto.js';
 import { StorageAreaItemDto } from './dto/storage-area-item.dto.js';
 
+const MIN_STOCK = 0.0001;
+
 @Injectable()
 export class StorageAreasService {
   constructor(private readonly prisma: PrismaService) {}
@@ -67,6 +69,7 @@ export class StorageAreasService {
           select: {
             nameEn: true,
             nameEl: true,
+            pieceWeight: true,
             category: { select: { nameEn: true, nameEl: true } },
           },
         },
@@ -83,6 +86,10 @@ export class StorageAreasService {
         purchaseUnit: variant.purchaseUnit,
         packageQuantity: Number(variant.packageQuantity),
         unit: variant.unit.code,
+        pieceWeight:
+          variant.unit.code === 'kg' && variant.item.pieceWeight
+            ? Number(variant.item.pieceWeight)
+            : null,
         available,
         isLow:
           variant.reorderPoint !== null && available <= variant.reorderPoint,
@@ -90,15 +97,18 @@ export class StorageAreasService {
     });
   }
 
-  private async findStock() {
+  async findStock() {
     const totals = await this.prisma.stockMovement.groupBy({
       by: ['itemVariantId'],
       _sum: { quantity: true },
     });
     return new Map(
       totals
-        .map((total) => [total.itemVariantId, Number(total._sum.quantity)] as const)
-        .filter(([, quantity]) => quantity > 0),
+        .map(
+          (total) =>
+            [total.itemVariantId, Number(total._sum.quantity)] as const,
+        )
+        .filter(([, quantity]) => quantity > MIN_STOCK),
     );
   }
 }
