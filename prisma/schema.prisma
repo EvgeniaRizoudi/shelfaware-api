@@ -26,6 +26,7 @@ model User {
   passwordTokens PasswordToken[]
   isActive       Boolean         @default(true)
   createdAt      DateTime        @default(now())
+  stockMovements StockMovement[]
 }
 
 model Department {
@@ -43,13 +44,15 @@ model Role {
 }
 
 model Position {
-  id           Int         @id @default(autoincrement())
-  name         String      @unique
-  departmentId Int?
-  department   Department? @relation(fields: [departmentId], references: [id])
-  roleId       Int
-  role         Role        @relation(fields: [roleId], references: [id])
-  users        User[]
+  id                  Int                         @id @default(autoincrement())
+  name                String                      @unique
+  departmentId        Int?
+  department          Department?                 @relation(fields: [departmentId], references: [id])
+  roleId              Int
+  role                Role                        @relation(fields: [roleId], references: [id])
+  users               User[]
+  suggestedCategories PositionSuggestedCategory[]
+  suggestedItems      PositionSuggestedItem[]
 }
 
 model PasswordToken {
@@ -101,12 +104,13 @@ model Brand {
 }
 
 model Category {
-  id            Int           @id @default(autoincrement())
-  code          String        @unique
+  id            Int                         @id @default(autoincrement())
+  code          String                      @unique
   nameEn        String
   nameEl        String
   subcategories Subcategory[]
   items         Item[]
+  suggestedFor  PositionSuggestedCategory[]
 }
 
 model Subcategory {
@@ -127,18 +131,18 @@ model ItemType {
 }
 
 model Item {
-  id                Int             @id @default(autoincrement())
-  code              String          @unique
+  id                Int                     @id @default(autoincrement())
+  code              String                  @unique
   nameEn            String
   nameEl            String
   categoryId        Int
-  category          Category        @relation(fields: [categoryId], references: [id])
+  category          Category                @relation(fields: [categoryId], references: [id])
   subcategoryId     Int
-  subcategory       Subcategory     @relation(fields: [subcategoryId], references: [id])
+  subcategory       Subcategory             @relation(fields: [subcategoryId], references: [id])
   itemTypeId        Int
-  itemType          ItemType        @relation(fields: [itemTypeId], references: [id])
+  itemType          ItemType                @relation(fields: [itemTypeId], references: [id])
   defaultStorageId  Int
-  defaultStorage    StorageLocation @relation(fields: [defaultStorageId], references: [id])
+  defaultStorage    StorageLocation         @relation(fields: [defaultStorageId], references: [id])
   allergenHints     String
   dietaryHint       String
   isPerishable      Boolean
@@ -146,6 +150,7 @@ model Item {
   hasBatchTracking  Boolean
   storageNote       String?
   variants          ItemVariant[]
+  suggestedFor      PositionSuggestedItem[]
 }
 
 model ItemVariant {
@@ -165,6 +170,7 @@ model ItemVariant {
   minStock        Float?
   reorderPoint    Float?
   suppliers       SupplierProduct[]
+  movements       StockMovement[]
 }
 
 model Supplier {
@@ -199,4 +205,36 @@ model Weekday {
   nameEn    String     @unique
   nameEl    String
   suppliers Supplier[]
+}
+
+model PositionSuggestedCategory {
+  positionId Int
+  position   Position @relation(fields: [positionId], references: [id])
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  @@id([positionId, categoryId])
+}
+
+model PositionSuggestedItem {
+  positionId Int
+  position   Position @relation(fields: [positionId], references: [id])
+  itemId     Int
+  item       Item     @relation(fields: [itemId], references: [id])
+
+  @@id([positionId, itemId])
+}
+
+model StockMovement {
+  id            Int         @id @default(autoincrement())
+  itemVariantId Int
+  itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
+  type          String
+  quantity      Decimal     @db.Decimal(10, 3)
+  reference     String?
+  userId        Int?
+  user          User?       @relation(fields: [userId], references: [id])
+  createdAt     DateTime    @default(now())
+
+  @@index([itemVariantId])
 }
