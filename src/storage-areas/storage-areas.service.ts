@@ -5,6 +5,17 @@ import { StorageAreaItemDto } from './dto/storage-area-item.dto.js';
 
 const MIN_STOCK = 0.0001;
 
+// typing a category name also finds its products
+export function nameMatches(search: string) {
+  const text = { contains: search, mode: 'insensitive' as const };
+  return [
+    { nameEn: text },
+    { nameEl: text },
+    { category: { OR: [{ nameEn: text }, { nameEl: text }] } },
+    { subcategory: { OR: [{ nameEn: text }, { nameEl: text }] } },
+  ];
+}
+
 @Injectable()
 export class StorageAreasService {
   constructor(private readonly prisma: PrismaService) {}
@@ -35,6 +46,7 @@ export class StorageAreasService {
   async findItems(
     areaCode: string,
     search?: string,
+    placeId: number | null = null,
   ): Promise<StorageAreaItemDto[]> {
     const area = await this.prisma.storageLocation.findUnique({
       where: { code: areaCode },
@@ -43,17 +55,14 @@ export class StorageAreasService {
     if (!area) {
       throw new NotFoundException();
     }
-    const stock = await this.findStock();
+    const stock = await this.findStock(placeId);
     const variants = await this.prisma.itemVariant.findMany({
       where: {
         id: { in: [...stock.keys()] },
         item: {
           defaultStorageId: area.id,
           ...(search && {
-            OR: [
-              { nameEn: { contains: search, mode: 'insensitive' as const } },
-              { nameEl: { contains: search, mode: 'insensitive' as const } },
-            ],
+            OR: nameMatches(search),
           }),
         },
       },
@@ -71,6 +80,7 @@ export class StorageAreasService {
             nameEl: true,
             pieceWeight: true,
             category: { select: { nameEn: true, nameEl: true } },
+            subcategory: { select: { nameEn: true, nameEl: true } },
           },
         },
       },
@@ -83,6 +93,7 @@ export class StorageAreasService {
         nameEn: variant.item.nameEn,
         nameEl: variant.item.nameEl,
         category: variant.item.category,
+        subcategory: variant.item.subcategory,
         purchaseUnit: variant.purchaseUnit,
         packageQuantity: Number(variant.packageQuantity),
         unit: variant.unit.code,
@@ -91,15 +102,19 @@ export class StorageAreasService {
             ? Number(variant.item.pieceWeight)
             : null,
         available,
+        // the limits belong to main storage
         isLow:
-          variant.reorderPoint !== null && available <= variant.reorderPoint,
+          placeId === null &&
+          variant.reorderPoint !== null &&
+          available <= variant.reorderPoint,
       };
     });
   }
 
-  async findStock() {
+  async findStock(placeId: number | null = null) {
     const totals = await this.prisma.stockMovement.groupBy({
       by: ['itemVariantId'],
+      where: { placeId },
       _sum: { quantity: true },
     });
     return new Map(

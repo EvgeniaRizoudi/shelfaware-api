@@ -3,6 +3,7 @@ import {
   ArrayNotEmpty,
   IsIn,
   IsNotEmpty,
+  IsOptional,
   IsPositive,
   IsString,
   ValidateNested,
@@ -17,6 +18,9 @@ export class TakeLineDto {
   amount: number;
   @IsIn(['unit', 'pieces'], { message: 'validation.invalid_selection' })
   measure: Measure;
+  @IsOptional()
+  @IsString()
+  place?: string;
 }
 
 export class CreateTakeDto {

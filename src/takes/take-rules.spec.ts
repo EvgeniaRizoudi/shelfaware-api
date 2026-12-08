@@ -1,14 +1,6 @@
-import { canTakeFrom, fitToStock, toPackages } from './take-rules.js';
+import { fitToStock, toPackages } from './take-rules.js';
 
 describe('take rules', () => {
-  it('keeps dry and beverage storage for the storekeeper and admin', () => {
-    expect(canTakeFrom('staff', 'DRY')).toBe(false);
-    expect(canTakeFrom('manager', 'BEV')).toBe(false);
-    expect(canTakeFrom('storekeeper', 'DRY')).toBe(true);
-    expect(canTakeFrom('admin', 'BEV')).toBe(true);
-    expect(canTakeFrom('staff', 'VEG')).toBe(true);
-  });
-
   it('turns an amount into a share of a package', () => {
     expect(toPackages(2.5, 'unit', 5, null)).toBe(0.5);
     expect(toPackages(5, 'pieces', 5, 0.1)).toBeCloseTo(0.1);

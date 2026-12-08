@@ -1,17 +1,6 @@
-import { ROLE_NAME } from '../roles/role-names.js';
-
-const STOREKEEPER_ONLY_AREAS = ['DRY', 'BEV'];
 const TOLERANCE = 0.001;
 
 export type Measure = 'unit' | 'pieces';
-
-export function canTakeFrom(roleName: string, areaCode: string) {
-  return (
-    roleName === ROLE_NAME.ADMIN ||
-    roleName === ROLE_NAME.STOREKEEPER ||
-    !STOREKEEPER_ONLY_AREAS.includes(areaCode)
-  );
-}
 
 export function toPackages(
   amount: number,

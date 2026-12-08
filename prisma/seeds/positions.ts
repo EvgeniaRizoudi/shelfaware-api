@@ -24,6 +24,9 @@ const positions = [
     { id: 10, name: "Butcher", departmentId: D.KITCHEN, roleId: R.STAFF },
     { id: 11, name: "Dish Head", departmentId: D.KITCHEN, roleId: R.STAFF },
 
+    { id: 17, name: "Cook (Tavern)", departmentId: D.TAVERN, roleId: R.STAFF },
+    { id: 18, name: "Dish Head (Tavern)", departmentId: D.TAVERN, roleId: R.STAFF },
+
     { id: 12, name: "Pastry Chef", departmentId: D.PASTRY, roleId: R.MANAGER },
     { id: 16, name: "Pastry Cook", departmentId: D.PASTRY, roleId: R.STAFF },
 

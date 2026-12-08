@@ -27,6 +27,7 @@ model User {
   isActive       Boolean         @default(true)
   createdAt      DateTime        @default(now())
   stockMovements StockMovement[]
+  orders         Order[]
 }
 
 model Department {
@@ -34,6 +35,7 @@ model Department {
   name      String     @unique
   positions Position[]
   users     User[]
+  orders    Order[]
 }
 
 model Role {
@@ -53,6 +55,7 @@ model Position {
   users               User[]
   suggestedCategories PositionSuggestedCategory[]
   suggestedItems      PositionSuggestedItem[]
+  places              Place[]
 }
 
 model PasswordToken {
@@ -76,6 +79,8 @@ model Unit {
 }
 
 model PurchaseUnit {
+  shortEn  String?
+  shortEl  String?
   id       Int           @id @default(autoincrement())
   nameEn   String        @unique
   nameEl   String
@@ -172,6 +177,7 @@ model ItemVariant {
   reorderPoint    Float?
   suppliers       SupplierProduct[]
   movements       StockMovement[]
+  orderLines      OrderLine[]
 }
 
 model Supplier {
@@ -236,6 +242,45 @@ model StockMovement {
   userId        Int?
   user          User?       @relation(fields: [userId], references: [id])
   createdAt     DateTime    @default(now())
+  placeId       Int?
+  place         Place?      @relation(fields: [placeId], references: [id])
 
   @@index([itemVariantId])
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  type         String
+  status       String
+  userId       Int
+  user         User        @relation(fields: [userId], references: [id])
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  placeId      Int?
+  place        Place?      @relation(fields: [placeId], references: [id])
+  lines        OrderLine[]
+}
+
+model OrderLine {
+  id               Int         @id @default(autoincrement())
+  orderId          Int
+  order            Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemVariantId    Int
+  itemVariant      ItemVariant @relation(fields: [itemVariantId], references: [id])
+  quantity         Int
+  receivedQuantity Int?
+
+  @@unique([orderId, itemVariantId])
+}
+
+model Place {
+  id        Int             @id @default(autoincrement())
+  code      String          @unique
+  nameEn    String
+  nameEl    String
+  positions Position[]
+  movements StockMovement[]
+  orders    Order[]
 }
