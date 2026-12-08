@@ -35,3 +35,18 @@ export function isEditable(status: string) {
 export function changesStock(status: string) {
   return status === 'stored' || status === 'delivered';
 }
+
+export function canReceive(type: string, status: string) {
+  return (
+    type === 'purchase' &&
+    (status === 'sent_to_supplier' || status === 'received')
+  );
+}
+
+// any step, back or forward, until the stock has moved or the order is cancelled
+export function availableStatuses(type: OrderType, status: string) {
+  if (changesStock(status) || status === 'cancelled') {
+    return [];
+  }
+  return [...FLOWS[type], 'cancelled'].filter((other) => other !== status);
+}

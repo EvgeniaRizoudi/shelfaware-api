@@ -13,6 +13,8 @@ import { SetOrderStatusDto } from './dto/set-order-status.dto.js';
 import { MAIN, orderPlaces } from '../places/place-access.js';
 import { findWorker, type FoundWorker } from '../places/worker.js';
 import {
+  availableStatuses,
+  canReceive,
   changesStock,
   handlesOrders,
   isEditable,
@@ -67,7 +69,7 @@ export class OrdersService {
       orderBy: { id: 'desc' },
       include: orderInclude,
     });
-    return orders.map((order) => this.toSummary(order));
+    return orders.map((order) => this.toSummary(order, user));
   }
 
   async findOne(userId: number, id: number): Promise<OrderDetailDto> {
@@ -75,11 +77,8 @@ export class OrdersService {
     const order = await this.findVisible(user, id);
 
     return {
-      ...this.toSummary(order),
+      ...this.toSummary(order, user),
       canEdit: order.userId === user.id && isEditable(order.status),
-      nextStatus: handlesOrders(user.roleName)
-        ? nextStatus(order.type as OrderType, order.status)
-        : null,
       lines: order.lines.map(({ itemVariant, ...line }) => ({
         code: itemVariant.code,
         nameEn: itemVariant.item.nameEn,
@@ -89,7 +88,9 @@ export class OrdersService {
         packageQuantity: Number(itemVariant.packageQuantity),
         unit: itemVariant.unit.code,
         quantity: line.quantity,
-        receivedQuantity: line.receivedQuantity,
+        receivedQuantity:
+          line.receivedQuantity === null ? null : Number(line.receivedQuantity),
+        boughtElsewhere: line.boughtElsewhere,
       })),
     };
   }
@@ -151,6 +152,31 @@ export class OrdersService {
     return this.findOne(userId, id);
   }
 
+  async setBoughtElsewhere(
+    userId: number,
+    id: number,
+    code: string,
+    boughtElsewhere: boolean,
+  ) {
+    const user = await findWorker(this.prisma, userId);
+    if (!handlesOrders(user.roleName)) {
+      throw new ForbiddenException();
+    }
+    const order = await this.findVisible(user, id);
+    if (!canReceive(order.type, order.status)) {
+      throw new ConflictException();
+    }
+    const line = order.lines.find((line) => line.itemVariant.code === code);
+    if (!line) {
+      throw new NotFoundException();
+    }
+    await this.prisma.orderLine.update({
+      where: { id: line.id },
+      data: { boughtElsewhere },
+    });
+    return this.findOne(userId, id);
+  }
+
   async setStatus(
     userId: number,
     id: number,
@@ -161,7 +187,8 @@ export class OrdersService {
       throw new ForbiddenException();
     }
     const order = await this.findVisible(user, id);
-    if (nextStatus(order.type as OrderType, order.status) !== status) {
+    const allowed = availableStatuses(order.type as OrderType, order.status);
+    if (!allowed.includes(status)) {
       throw new ConflictException();
     }
 
@@ -320,7 +347,7 @@ export class OrdersService {
     return order;
   }
 
-  private toSummary(order: OrderRow): OrderSummaryDto {
+  private toSummary(order: OrderRow, user: FoundWorker): OrderSummaryDto {
     return {
       id: order.id,
       type: order.type,
@@ -330,6 +357,14 @@ export class OrdersService {
       department: order.department?.name ?? null,
       place: order.place,
       lineCount: order.lines.length,
+      availableStatuses: handlesOrders(user.roleName)
+        ? availableStatuses(order.type as OrderType, order.status)
+        : [],
+      nextStatus: handlesOrders(user.roleName)
+        ? nextStatus(order.type as OrderType, order.status)
+        : null,
+      canReceive:
+        handlesOrders(user.roleName) && canReceive(order.type, order.status),
     };
   }
 

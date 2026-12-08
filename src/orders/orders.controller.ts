@@ -18,6 +18,7 @@ import { PlaceAreaDto } from '../places/place-area.dto.js';
 import { OrderItemDto } from './dto/order-item.dto.js';
 import { OrderDetailDto, OrderSummaryDto } from './dto/order.dto.js';
 import { SaveOrderDto } from './dto/save-order.dto.js';
+import { SetBoughtElsewhereDto } from './dto/set-bought-elsewhere.dto.js';
 import { SetOrderStatusDto } from './dto/set-order-status.dto.js';
 import { OrderItemsService } from './order-items.service.js';
 import { OrdersService } from './orders.service.js';
@@ -101,6 +102,22 @@ export class OrdersController {
     @Req() req: Request,
   ): Promise<OrderDetailDto> {
     return this.orders.cancel(req.session.userId!, id);
+  }
+
+  @Patch(':id/lines/:code')
+  @ApiOkResponse({ type: OrderDetailDto })
+  setBoughtElsewhere(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('code') code: string,
+    @Body() dto: SetBoughtElsewhereDto,
+    @Req() req: Request,
+  ): Promise<OrderDetailDto> {
+    return this.orders.setBoughtElsewhere(
+      req.session.userId!,
+      id,
+      code,
+      dto.boughtElsewhere,
+    );
   }
 
   @Patch(':id/status')

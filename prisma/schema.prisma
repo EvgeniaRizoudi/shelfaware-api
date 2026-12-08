@@ -178,6 +178,7 @@ model ItemVariant {
   suppliers       SupplierProduct[]
   movements       StockMovement[]
   orderLines      OrderLine[]
+  barcodes        Barcode[]
 }
 
 model Supplier {
@@ -270,7 +271,8 @@ model OrderLine {
   itemVariantId    Int
   itemVariant      ItemVariant @relation(fields: [itemVariantId], references: [id])
   quantity         Int
-  receivedQuantity Int?
+  receivedQuantity Decimal?    @db.Decimal(14, 6)
+  boughtElsewhere  Boolean     @default(false)
 
   @@unique([orderId, itemVariantId])
 }
@@ -283,4 +285,12 @@ model Place {
   positions Position[]
   movements StockMovement[]
   orders    Order[]
+}
+
+model Barcode {
+  id            Int         @id @default(autoincrement())
+  code          String      @unique
+  itemVariantId Int
+  itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
+  amount        Decimal     @db.Decimal(10, 3)
 }

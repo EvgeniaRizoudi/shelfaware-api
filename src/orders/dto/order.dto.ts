@@ -11,6 +11,9 @@ export class OrderSummaryDto {
   department: string | null;
   place: PlaceDto | null;
   lineCount: number;
+  canReceive: boolean;
+  nextStatus: string | null;
+  availableStatuses: string[];
 }
 
 export class OrderDetailLineDto {
@@ -23,10 +26,10 @@ export class OrderDetailLineDto {
   unit: string;
   quantity: number;
   receivedQuantity: number | null;
+  boughtElsewhere: boolean;
 }
 
 export class OrderDetailDto extends OrderSummaryDto {
   lines: OrderDetailLineDto[];
   canEdit: boolean;
-  nextStatus: string | null;
 }
