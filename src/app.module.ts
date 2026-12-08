@@ -9,6 +9,7 @@ import { UserModule } from './users/user.modules.js';
 import { StorageAreasModule } from './storage-areas/storage-areas.module.js';
 import { TakesModule } from './takes/takes.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { DeliveriesModule } from './deliveries/deliveries.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -30,6 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     StorageAreasModule,
     TakesModule,
     OrdersModule,
+    DeliveriesModule,
   ],
 })
 export class AppModule {}
