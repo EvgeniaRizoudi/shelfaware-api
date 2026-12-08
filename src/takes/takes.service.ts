@@ -5,10 +5,13 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
-import { StorageAreaDto } from '../storage-areas/dto/storage-area.dto.js';
+import { MAIN, takePlaces } from '../places/place-access.js';
+import { PlaceAreaDto } from '../places/place-area.dto.js';
+import { findWorker } from '../places/worker.js';
+import { StorageAreaItemDto } from '../storage-areas/dto/storage-area-item.dto.js';
 import { StorageAreasService } from '../storage-areas/storage-areas.service.js';
 import { CreateTakeDto } from './dto/create-take.dto.js';
-import { canTakeFrom, fitToStock, toPackages } from './take-rules.js';
+import { fitToStock, toPackages } from './take-rules.js';
 
 @Injectable()
 export class TakesService {
@@ -17,16 +20,44 @@ export class TakesService {
     private readonly storageAreas: StorageAreasService,
   ) {}
 
-  async findAreas(userId: number): Promise<StorageAreaDto[]> {
-    const [roleName, areas] = await Promise.all([
-      this.findRoleName(userId),
+  async findAreas(userId: number): Promise<PlaceAreaDto[]> {
+    const [worker, areas] = await Promise.all([
+      findWorker(this.prisma, userId),
       this.storageAreas.findAll(),
     ]);
-    return areas.filter((area) => canTakeFrom(roleName, area.code));
+    const result = areas.map(async (area) => {
+      const places = takePlaces(worker, area.code);
+      if (places.length === 1 && places[0].id === null) {
+        return { ...area, places };
+      }
+      const shelves = await Promise.all(
+        places.map((place) =>
+          this.storageAreas.findItems(area.code, undefined, place.id),
+        ),
+      );
+      const codes = shelves.flat().map((item) => item.code);
+      return { ...area, itemCount: new Set(codes).size, places };
+    });
+    return (await Promise.all(result)).filter((area) => area.places.length > 0);
+  }
+
+  async findItems(
+    userId: number,
+    areaCode: string,
+    placeCode: string,
+  ): Promise<StorageAreaItemDto[]> {
+    const worker = await findWorker(this.prisma, userId);
+    const place = takePlaces(worker, areaCode).find(
+      (place) => place.code === placeCode,
+    );
+    if (!place) {
+      throw new ForbiddenException();
+    }
+    return this.storageAreas.findItems(areaCode, undefined, place.id);
   }
 
   async create(userId: number, { lines }: CreateTakeDto): Promise<void> {
-    const roleName = await this.findRoleName(userId);
+    const worker = await findWorker(this.prisma, userId);
 
     await this.prisma.$transaction(async (tx) => {
       const variants = await tx.itemVariant.findMany({
@@ -50,25 +81,28 @@ export class TakesService {
       if (lines.some((line) => !byCode.has(line.code))) {
         this.reject(0, 'code', 'validation.invalid_selection');
       }
-      if (
-        variants.some(
-          (variant) => !canTakeFrom(roleName, variant.item.defaultStorage.code),
-        )
-      ) {
-        throw new ForbiddenException();
-      }
+      const places = lines.map((line) => {
+        const area = byCode.get(line.code)!.item.defaultStorage.code;
+        const place = takePlaces(worker, area).find(
+          (place) => place.code === (line.place ?? MAIN),
+        );
+        if (!place) {
+          throw new ForbiddenException();
+        }
+        return place;
+      });
 
       // Two people taking the same product wait for each other
       const ids = variants.map((variant) => variant.id);
       await tx.$queryRaw`SELECT id FROM "ItemVariant" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
       const totals = await tx.stockMovement.groupBy({
-        by: ['itemVariantId'],
+        by: ['itemVariantId', 'placeId'],
         where: { itemVariantId: { in: ids } },
         _sum: { quantity: true },
       });
       const stock = new Map(
         totals.map((total) => [
-          total.itemVariantId,
+          `${total.itemVariantId} ${total.placeId}`,
           Number(total._sum.quantity),
         ]),
       );
@@ -86,30 +120,25 @@ export class TakesService {
         if (requested === null) {
           return this.reject(index, 'amount', 'validation.invalid_amount');
         }
-        const available = stock.get(variant.id) ?? 0;
+        const placeId = places[index].id;
+        const key = `${variant.id} ${placeId}`;
+        const available = stock.get(key) ?? 0;
         const taken = fitToStock(requested, available);
         if (taken === null) {
           return this.reject(index, 'amount', 'validation.not_enough_stock');
         }
-        stock.set(variant.id, available - taken);
+        stock.set(key, available - taken);
         return {
           itemVariantId: variant.id,
           type: 'take',
           quantity: -taken,
           userId,
+          placeId,
         };
       });
 
       await tx.stockMovement.createMany({ data: movements });
     });
-  }
-
-  private async findRoleName(userId: number) {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { role: { select: { name: true } } },
-    });
-    return user.role.name;
   }
 
   private reject(index: number, field: string, message: string): never {

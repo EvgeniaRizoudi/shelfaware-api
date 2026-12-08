@@ -8,6 +8,7 @@ export class StorageAreaItemDto {
   nameEn: string;
   nameEl: string;
   category: NamedDto;
+  subcategory: NamedDto;
   purchaseUnit: NamedDto;
   packageQuantity: number;
   unit: string;

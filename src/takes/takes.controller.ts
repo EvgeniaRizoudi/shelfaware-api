@@ -3,14 +3,17 @@ import {
   Controller,
   Get,
   HttpCode,
+  Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard.js';
-import { StorageAreaDto } from '../storage-areas/dto/storage-area.dto.js';
+import { PlaceAreaDto } from '../places/place-area.dto.js';
+import { StorageAreaItemDto } from '../storage-areas/dto/storage-area-item.dto.js';
 import { CreateTakeDto } from './dto/create-take.dto.js';
 import { TakesService } from './takes.service.js';
 
@@ -20,9 +23,20 @@ export class TakesController {
   constructor(private readonly takes: TakesService) {}
 
   @Get('areas')
-  @ApiOkResponse({ type: [StorageAreaDto] })
-  findAreas(@Req() req: Request): Promise<StorageAreaDto[]> {
+  @ApiOkResponse({ type: [PlaceAreaDto] })
+  findAreas(@Req() req: Request): Promise<PlaceAreaDto[]> {
     return this.takes.findAreas(req.session.userId!);
+  }
+
+  @Get('areas/:code/items')
+  @ApiQuery({ name: 'place', required: true })
+  @ApiOkResponse({ type: [StorageAreaItemDto] })
+  findItems(
+    @Param('code') code: string,
+    @Query('place') place: string,
+    @Req() req: Request,
+  ): Promise<StorageAreaItemDto[]> {
+    return this.takes.findItems(req.session.userId!, code, place);
   }
 
   @Post()
