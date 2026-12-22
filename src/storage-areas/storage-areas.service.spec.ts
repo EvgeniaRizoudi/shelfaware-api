@@ -18,6 +18,7 @@ describe('StorageAreasService', () => {
     storageLocation: { findUnique: vi.fn() },
     stockMovement: { groupBy: vi.fn() },
     itemVariant: { findMany: vi.fn() },
+    batch: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const service = new StorageAreasService(prisma as unknown as PrismaService);
 

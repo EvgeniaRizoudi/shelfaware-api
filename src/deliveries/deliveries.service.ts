@@ -4,9 +4,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { receivingBatch } from '../batches/batches.js';
 import { canReceive } from '../orders/order-rules.js';
 import { PrismaService } from '../prisma.service.js';
-import { packagesByVariant } from './delivery-rules.js';
+import { packagesByExpiry, packagesByVariant } from './delivery-rules.js';
 import { SaveDeliveryDto } from './dto/save-delivery.dto.js';
 
 @Injectable()
@@ -69,15 +70,19 @@ export class DeliveriesService {
           update: barcode,
         });
       }
-      await tx.stockMovement.createMany({
-        data: [...totals].map(([itemVariantId, quantity]) => ({
-          itemVariantId,
-          quantity,
-          type: 'receipt',
-          reference: `ORDER-${orderId}`,
-          userId,
-        })),
-      });
+      for (const received of packagesByExpiry(delivered)) {
+        const { itemVariantId, quantity, expiresOn } = received;
+        await tx.stockMovement.create({
+          data: {
+            itemVariantId,
+            quantity,
+            batchId: await receivingBatch(tx, itemVariantId, expiresOn),
+            type: 'receipt',
+            reference: `ORDER-${orderId}`,
+            userId,
+          },
+        });
+      }
     });
   }
 }

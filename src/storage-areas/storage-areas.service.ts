@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { defaultExpiry, findBatchStock } from '../batches/batches.js';
+import { byExpiry } from '../batches/fefo.js';
 import { PrismaService } from '../prisma.service.js';
 import { StorageAreaDto } from './dto/storage-area.dto.js';
 import { StorageAreaItemDto } from './dto/storage-area-item.dto.js';
@@ -86,6 +88,12 @@ export class StorageAreasService {
       },
     });
 
+    const batches = await findBatchStock(this.prisma, {
+      itemVariantId: { in: variants.map((variant) => variant.id) },
+      placeId,
+    });
+    const today = defaultExpiry(0);
+
     return variants.map((variant) => {
       const available = stock.get(variant.id)!;
       return {
@@ -107,6 +115,14 @@ export class StorageAreasService {
           placeId === null &&
           variant.reorderPoint !== null &&
           available <= variant.reorderPoint,
+        batches: (batches.get(`${variant.id} ${placeId}`) ?? [])
+          .filter((batch) => batch.quantity > MIN_STOCK)
+          .sort(byExpiry)
+          .map(({ expiresOn, quantity }) => ({
+            expiresOn: expiresOn?.toISOString().slice(0, 10) ?? null,
+            quantity,
+            isExpired: expiresOn !== null && expiresOn < today,
+          })),
       };
     });
   }

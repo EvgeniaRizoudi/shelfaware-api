@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { shelfLifeDays } from '../batches/shelf-life.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { nextCode } from './delivery-rules.js';
@@ -26,6 +27,7 @@ const productSelect = {
   item: {
     select: {
       ...NAMES,
+      hasExpiryTracking: true,
       category: { select: NAMES },
       subcategory: { select: NAMES },
     },
@@ -45,6 +47,12 @@ function toProduct(variant: Variant): ProductDto {
     purchaseUnit: variant.purchaseUnit,
     packageQuantity: Number(variant.packageQuantity),
     unit: variant.unit.code,
+    shelfLifeDays: variant.item.hasExpiryTracking
+      ? shelfLifeDays({
+          category: variant.item.category.nameEn,
+          subcategory: variant.item.subcategory.nameEn,
+        })
+      : null,
   };
 }
 
@@ -140,6 +148,10 @@ export class ProductsService {
     });
     if (!kind) return this.reject('subcategory');
 
+    const expiring = await this.prisma.item.count({
+      where: { subcategoryId: subcategory.id, hasExpiryTracking: true },
+    });
+
     const nameEl = dto.nameEl.trim();
     const variant = await this.prisma.$transaction(async (tx) => {
       const brandId = await this.findBrandId(tx, dto);
@@ -159,7 +171,7 @@ export class ProductsService {
           allergenHints: '',
           dietaryHint: '',
           isPerishable: false,
-          hasExpiryTracking: false,
+          hasExpiryTracking: expiring > 0,
           hasBatchTracking: false,
         },
       });

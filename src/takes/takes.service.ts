@@ -3,6 +3,8 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { findBatchStock } from '../batches/batches.js';
+import { takeFromBatches } from '../batches/fefo.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import { MAIN, takePlaces } from '../places/place-access.js';
@@ -95,19 +97,15 @@ export class TakesService {
       // Two people taking the same product wait for each other
       const ids = variants.map((variant) => variant.id);
       await tx.$queryRaw`SELECT id FROM "ItemVariant" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
-      const totals = await tx.stockMovement.groupBy({
-        by: ['itemVariantId', 'placeId'],
-        where: { itemVariantId: { in: ids } },
-        _sum: { quantity: true },
-      });
+      const batches = await findBatchStock(tx, { itemVariantId: { in: ids } });
       const stock = new Map(
-        totals.map((total) => [
-          `${total.itemVariantId} ${total.placeId}`,
-          Number(total._sum.quantity),
+        [...batches].map(([key, list]) => [
+          key,
+          list.reduce((sum, batch) => sum + batch.quantity, 0),
         ]),
       );
 
-      const movements = lines.map((line, index) => {
+      const movements = lines.flatMap((line, index) => {
         const variant = byCode.get(line.code)!;
         const requested = toPackages(
           line.amount,
@@ -128,13 +126,14 @@ export class TakesService {
           return this.reject(index, 'amount', 'validation.not_enough_stock');
         }
         stock.set(key, available - taken);
-        return {
+        return takeFromBatches(batches.get(key) ?? [], taken).map((part) => ({
           itemVariantId: variant.id,
           type: 'take',
-          quantity: -taken,
+          quantity: -part.quantity,
+          batchId: part.batchId,
           userId,
           placeId,
-        };
+        }));
       });
 
       await tx.stockMovement.createMany({ data: movements });
