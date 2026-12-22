@@ -11,6 +11,8 @@ export class ProductDto {
   purchaseUnit: PurchaseUnitDto;
   packageQuantity: number;
   unit: string;
+  // null when the product does not expire
+  shelfLifeDays: number | null;
 }
 
 export class ScannedBarcodeDto {

@@ -3,6 +3,12 @@ export class NamedDto {
   nameEl: string;
 }
 
+export class BatchDto {
+  expiresOn: string | null;
+  quantity: number;
+  isExpired: boolean;
+}
+
 export class StorageAreaItemDto {
   code: string;
   nameEn: string;
@@ -15,4 +21,5 @@ export class StorageAreaItemDto {
   pieceWeight: number | null;
   available: number;
   isLow: boolean;
+  batches: BatchDto[];
 }

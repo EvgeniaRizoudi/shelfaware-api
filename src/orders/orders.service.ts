@@ -6,6 +6,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { findBatchStock, receivingBatch } from '../batches/batches.js';
+import { takeFromBatches } from '../batches/fefo.js';
 import { PrismaService } from '../prisma.service.js';
 import { OrderDetailDto, OrderSummaryDto } from './dto/order.dto.js';
 import { OrderLineDto, SaveOrderDto } from './dto/save-order.dto.js';
@@ -233,27 +235,37 @@ export class OrdersService {
     });
 
     if (order.type === 'purchase') {
-      await tx.stockMovement.createMany({
-        data: arrived.map((line) => ({
-          ...movement(line),
-          type: 'receipt',
-          quantity: line.actual,
-        })),
-      });
+      for (const line of arrived) {
+        await tx.stockMovement.create({
+          data: {
+            ...movement(line),
+            type: 'receipt',
+            quantity: line.actual,
+            batchId: await receivingBatch(tx, line.itemVariantId),
+          },
+        });
+      }
       return;
     }
 
     await this.assertInMainStorage(tx, order, arrived);
+    const stock = await findBatchStock(tx, {
+      itemVariantId: { in: arrived.map((line) => line.itemVariantId) },
+      placeId: null,
+    });
     await tx.stockMovement.createMany({
-      data: arrived.flatMap((line) => [
-        { ...movement(line), type: 'transfer', quantity: -line.actual },
-        {
-          ...movement(line),
-          type: 'transfer',
-          quantity: line.actual,
-          placeId: order.placeId,
-        },
-      ]),
+      data: arrived.flatMap((line) =>
+        takeFromBatches(
+          stock.get(`${line.itemVariantId} null`) ?? [],
+          line.actual,
+        ).flatMap(({ batchId, quantity }) => {
+          const move = { ...movement(line), type: 'transfer', batchId };
+          return [
+            { ...move, quantity: -quantity },
+            { ...move, quantity, placeId: order.placeId },
+          ];
+        }),
+      ),
     });
   }
 

@@ -179,6 +179,7 @@ model ItemVariant {
   movements       StockMovement[]
   orderLines      OrderLine[]
   barcodes        Barcode[]
+  batches         Batch[]
 }
 
 model Supplier {
@@ -245,6 +246,8 @@ model StockMovement {
   createdAt     DateTime    @default(now())
   placeId       Int?
   place         Place?      @relation(fields: [placeId], references: [id])
+  batchId       Int?
+  batch         Batch?      @relation(fields: [batchId], references: [id])
 
   @@index([itemVariantId])
 }
@@ -293,4 +296,15 @@ model Barcode {
   itemVariantId Int
   itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
   amount        Decimal     @db.Decimal(10, 3)
+}
+
+model Batch {
+  id            Int             @id @default(autoincrement())
+  itemVariantId Int
+  itemVariant   ItemVariant     @relation(fields: [itemVariantId], references: [id])
+  expiresOn     DateTime        @db.Date
+  createdAt     DateTime        @default(now())
+  movements     StockMovement[]
+
+  @@unique([itemVariantId, expiresOn])
 }
