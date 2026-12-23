@@ -25,7 +25,7 @@ export class AuthController {
 
   @Post('register')
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles([ROLE_NAME.ADMIN, ROLE_NAME.MANAGER])
+  @Roles([ROLE_NAME.ADMIN])
   @ApiCreatedResponse({ type: CurrentUserDto })
   async register(
     @Body() registerDto: RegisterDto,

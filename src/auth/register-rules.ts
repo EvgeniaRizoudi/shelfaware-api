@@ -6,11 +6,6 @@ import {
   TAVERN_REGISTRAR_POSITIONS,
 } from '../roles/role-names.js';
 
-type Registrar = {
-  roleName: string;
-  departmentId: number | null;
-  positionName?: string;
-};
 type NewUser = {
   roleName: string;
   departmentId: number | null;
@@ -22,24 +17,21 @@ export function needsDepartment(roleName: string) {
   return DEPARTMENT_ROLES.includes(roleName as RoleName);
 }
 
-export function canRegister(registrar: Registrar, newUser: NewUser) {
-  if (registrar.roleName === ROLE_NAME.ADMIN) {
-    return true;
+// a manager answers for their own department, the chefs also for the Tavern
+export function managedDepartments(
+  departmentId: number | null,
+  positionName = '',
+) {
+  if (departmentId === null) {
+    return [];
   }
-  if (
-    registrar.roleName !== ROLE_NAME.MANAGER ||
-    !needsDepartment(newUser.roleName) ||
-    registrar.departmentId === null
-  ) {
-    return false;
-  }
-  const isTavernRegistrar = TAVERN_REGISTRAR_POSITIONS.includes(
-    registrar.positionName ?? '',
-  );
-  return (
-    newUser.departmentId === registrar.departmentId ||
-    (isTavernRegistrar && newUser.departmentId === TAVERN_DEPARTMENT_ID)
-  );
+  return TAVERN_REGISTRAR_POSITIONS.includes(positionName)
+    ? [departmentId, TAVERN_DEPARTMENT_ID]
+    : [departmentId];
+}
+
+export function canRegister(registrar: { roleName: string }) {
+  return registrar.roleName === ROLE_NAME.ADMIN;
 }
 
 export function getPlacementErrors(newUser: NewUser) {

@@ -6,11 +6,33 @@ import { AuthService } from '../auth/auth.service.js';
 import { UserService } from './user.service.js';
 
 const KITCHEN = 1;
+const TAVERN = 4;
 
 const users: Record<number, object> = {
-  1: { id: 1, departmentId: null, role: { name: 'admin' } },
-  2: { id: 2, departmentId: KITCHEN, role: { name: 'manager' } },
-  3: { id: 3, departmentId: KITCHEN, role: { name: 'staff' } },
+  1: {
+    id: 1,
+    departmentId: null,
+    role: { name: 'admin' },
+    position: { name: 'Admin' },
+  },
+  2: {
+    id: 2,
+    departmentId: KITCHEN,
+    role: { name: 'manager' },
+    position: { name: 'Pastry Chef' },
+  },
+  3: {
+    id: 3,
+    departmentId: KITCHEN,
+    role: { name: 'staff' },
+    position: { name: 'Cook (Hot)' },
+  },
+  4: {
+    id: 4,
+    departmentId: KITCHEN,
+    role: { name: 'manager' },
+    position: { name: 'Chef' },
+  },
 };
 
 describe('UserService', () => {
@@ -40,14 +62,25 @@ describe('UserService', () => {
   it('lists every user for an admin', async () => {
     await service.findAll(1);
     expect(prisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} }),
+      expect.objectContaining({ where: { id: { not: 1 } } }),
     );
   });
 
   it('lists only their own department for a manager', async () => {
     await service.findAll(2);
     expect(prisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { departmentId: KITCHEN } }),
+      expect.objectContaining({
+        where: { id: { not: 2 }, departmentId: { in: [KITCHEN] } },
+      }),
+    );
+  });
+
+  it('adds the Tavern to what a chef sees', async () => {
+    await service.findAll(4);
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { not: 4 }, departmentId: { in: [KITCHEN, TAVERN] } },
+      }),
     );
   });
 
@@ -75,5 +108,56 @@ describe('UserService', () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 3 }, data: { isActive: false } }),
     );
+  });
+
+  describe('a manager editing someone', () => {
+    const dto = {
+      name: 'New name',
+      email: 'new@test.com',
+      roleId: 4,
+      departmentId: KITCHEN,
+      positionId: 7,
+    };
+    const tx = prisma as typeof prisma & Record<string, unknown>;
+
+    beforeEach(() => {
+      tx.role = {
+        findUnique: vi.fn(() => Promise.resolve({ id: 4, name: 'staff' })),
+      };
+      tx.position = {
+        findUnique: vi.fn(() =>
+          Promise.resolve({
+            id: 7,
+            departmentId: KITCHEN,
+            role: { name: 'staff' },
+          }),
+        ),
+      };
+    });
+
+    it('changes where they work but not who they are', async () => {
+      await service.update(2, 3, dto);
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            name: undefined,
+            email: undefined,
+            roleId: 4,
+            departmentId: KITCHEN,
+            positionId: 7,
+          },
+        }),
+      );
+    });
+
+    it('cannot change their role', async () => {
+      tx.role = {
+        findUnique: vi.fn(() => Promise.resolve({ id: 3, name: 'manager' })),
+      };
+      await expect(service.update(2, 3, dto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
   });
 });

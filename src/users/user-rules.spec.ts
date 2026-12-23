@@ -1,5 +1,4 @@
 import {
-  canAssignRole,
   canDeactivateUser,
   canManageUser,
 } from './user-rules.js';
@@ -48,18 +47,5 @@ describe('canDeactivateUser', () => {
   it('stops an admin from deactivating themselves', () => {
     expect(canDeactivateUser(admin, admin)).toBe(false);
     expect(canDeactivateUser(admin, manager)).toBe(true);
-  });
-});
-
-describe('canAssignRole', () => {
-  it('lets an admin assign any role', () => {
-    expect(canAssignRole(admin, 'storekeeper')).toBe(true);
-  });
-
-  it('lets a manager assign only staff or manager', () => {
-    expect(canAssignRole(manager, 'staff')).toBe(true);
-    expect(canAssignRole(manager, 'manager')).toBe(true);
-    expect(canAssignRole(manager, 'admin')).toBe(false);
-    expect(canAssignRole(manager, 'storekeeper')).toBe(false);
   });
 });

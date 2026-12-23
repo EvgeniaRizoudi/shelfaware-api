@@ -53,9 +53,7 @@ export class AuthService {
       this.prisma.user.findUnique({
         where: { id: registrarId },
         select: {
-          departmentId: true,
           role: { select: { name: true } },
-          position: { select: { name: true } },
         },
       }),
     ]);
@@ -84,16 +82,7 @@ export class AuthService {
         errors: placementErrors,
       });
     }
-    if (
-      !canRegister(
-        {
-          roleName: registrar.role.name,
-          departmentId: registrar.departmentId,
-          positionName: registrar.position?.name,
-        },
-        newUser,
-      )
-    ) {
+    if (!canRegister({ roleName: registrar.role.name })) {
       throw new ForbiddenException();
     }
 

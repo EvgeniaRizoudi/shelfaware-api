@@ -12,13 +12,12 @@ import { AuthService } from '../auth/auth.service.js';
 import { CurrentUserDto } from '../auth/dto/current-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
-import { getPlacementErrors } from '../auth/register-rules.js';
-import { ROLE_NAME } from '../roles/role-names.js';
 import {
-  canAssignRole,
-  canDeactivateUser,
-  canManageUser,
-} from './user-rules.js';
+  getPlacementErrors,
+  managedDepartments,
+} from '../auth/register-rules.js';
+import { ROLE_NAME } from '../roles/role-names.js';
+import { canDeactivateUser, canManageUser } from './user-rules.js';
 
 const userResponseSelect = {
   id: true,
@@ -70,8 +69,11 @@ export class UserService {
     }
     return this.prisma.user.findMany({
       where: {
+        id: { not: actor.id }, // your own details are in the profile
         ...(actor.roleName === ROLE_NAME.MANAGER && {
-          departmentId: actor.departmentId,
+          departmentId: {
+            in: managedDepartments(actor.departmentId, actor.positionName),
+          },
         }),
         ...(roleId && { roleId }),
         ...(search && {
@@ -97,10 +99,14 @@ export class UserService {
       throw new ForbiddenException();
     }
 
-    const emailOwner = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-      select: { id: true },
-    });
+    // a manager only moves people, name and email stay as they are
+    const isManager = actor.roleName === ROLE_NAME.MANAGER;
+    const emailOwner = isManager
+      ? null
+      : await this.prisma.user.findUnique({
+          where: { email: dto.email },
+          select: { id: true },
+        });
     if (emailOwner && emailOwner.id !== userId) {
       throw new UnprocessableEntityException({
         message: 'Validation failed',
@@ -124,14 +130,19 @@ export class UserService {
         },
       });
     }
-    if (!canAssignRole(actor, role.name)) {
+    if (isManager && role.name !== target.roleName) {
       throw new ForbiddenException();
     }
 
-    const departmentId =
-      actor.roleName === ROLE_NAME.MANAGER
-        ? actor.departmentId
-        : (dto.departmentId ?? null);
+    // a manager cannot move someone outside the departments they answer for
+    const isOutside =
+      isManager &&
+      !managedDepartments(actor.departmentId, actor.positionName).includes(
+        dto.departmentId!,
+      );
+    const departmentId = isOutside
+      ? actor.departmentId
+      : (dto.departmentId ?? null);
     const placementErrors = getPlacementErrors({
       roleName: role.name,
       departmentId,
@@ -148,8 +159,8 @@ export class UserService {
     return this.prisma.user.update({
       where: { id: userId },
       data: {
-        name: dto.name,
-        email: dto.email,
+        name: isManager ? undefined : dto.name,
+        email: isManager ? undefined : dto.email,
         roleId: role.id,
         departmentId,
         positionId: position.id,
@@ -181,7 +192,12 @@ export class UserService {
   private async getActor(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, departmentId: true, role: { select: { name: true } } },
+      select: {
+        id: true,
+        departmentId: true,
+        role: { select: { name: true } },
+        position: { select: { name: true } },
+      },
     });
     if (!user) {
       throw new UnauthorizedException();
@@ -190,13 +206,18 @@ export class UserService {
       id: user.id,
       roleName: user.role.name,
       departmentId: user.departmentId,
+      positionName: user.position.name,
     };
   }
 
   private async getTarget(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, departmentId: true, role: { select: { name: true } } },
+      select: {
+        id: true,
+        departmentId: true,
+        role: { select: { name: true } },
+      },
     });
     if (!user) {
       throw new NotFoundException();
