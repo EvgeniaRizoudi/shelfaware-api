@@ -17,6 +17,7 @@ export class StorageAreaItemDto {
   subcategory: NamedDto;
   purchaseUnit: NamedDto;
   packageQuantity: number;
+  packBarcode: string | null;
   unit: string;
   pieceWeight: number | null;
   available: number;

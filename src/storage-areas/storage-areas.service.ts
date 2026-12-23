@@ -74,6 +74,7 @@ export class StorageAreasService {
         code: true,
         packageQuantity: true,
         reorderPoint: true,
+        barcodes: { select: { code: true, amount: true } },
         purchaseUnit: { select: { nameEn: true, nameEl: true } },
         unit: { select: { code: true } },
         item: {
@@ -104,6 +105,10 @@ export class StorageAreasService {
         subcategory: variant.item.subcategory,
         purchaseUnit: variant.purchaseUnit,
         packageQuantity: Number(variant.packageQuantity),
+        packBarcode:
+          variant.barcodes.find((barcode) =>
+            barcode.amount.equals(variant.packageQuantity),
+          )?.code ?? null,
         unit: variant.unit.code,
         pieceWeight:
           variant.unit.code === 'kg' && variant.item.pieceWeight

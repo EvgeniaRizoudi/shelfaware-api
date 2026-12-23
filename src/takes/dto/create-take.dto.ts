@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
+  IsDateString,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -21,6 +22,15 @@ export class TakeLineDto {
   @IsOptional()
   @IsString()
   place?: string;
+  @IsOptional()
+  @IsDateString({}, { message: 'validation.invalid_date' })
+  expiresOn?: string;
+}
+
+export class ScannedTakeDto {
+  code: string;
+  amount: number;
+  areaCode: string;
 }
 
 export class CreateTakeDto {
