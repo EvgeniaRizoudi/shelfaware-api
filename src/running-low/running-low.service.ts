@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { IGNORED_SUGGESTION_POSITION } from '../orders/order-items.service.js';
 import { PrismaService } from '../prisma.service.js';
+import { StorageAreasService } from '../storage-areas/storage-areas.service.js';
 import {
   ROLE_NAME,
   TAVERN_DEPARTMENT_ID,
@@ -11,7 +12,10 @@ import { RunningLowNotificationDto } from './dto/running-low-notification.dto.js
 
 @Injectable()
 export class RunningLowService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storageAreas: StorageAreasService,
+  ) {}
 
   async findCodes(): Promise<string[]> {
     const flags = await this.prisma.runningLowFlag.findMany({
@@ -87,16 +91,33 @@ export class RunningLowService {
         user: { select: { name: true } },
         itemVariant: {
           select: {
+            id: true,
             code: true,
+            packageQuantity: true,
+            purchaseUnit: {
+              select: {
+                nameEn: true,
+                nameEl: true,
+                shortEn: true,
+                shortEl: true,
+              },
+            },
+            unit: { select: { code: true } },
             item: { select: { nameEn: true, nameEl: true } },
           },
         },
       },
     });
+    // so a manager can spot a count that does not match the shelf
+    const stock = await this.storageAreas.findStock();
     return flags.map((flag) => ({
       code: flag.itemVariant.code,
       nameEn: flag.itemVariant.item.nameEn,
       nameEl: flag.itemVariant.item.nameEl,
+      storageQuantity: stock.get(flag.itemVariant.id) ?? 0,
+      purchaseUnit: flag.itemVariant.purchaseUnit,
+      packageQuantity: Number(flag.itemVariant.packageQuantity),
+      unit: flag.itemVariant.unit.code,
       userName: flag.user.name,
       createdAt: flag.createdAt.toISOString(),
     }));
