@@ -2,6 +2,7 @@ import { canRegister, getPlacementErrors } from './register-rules.js';
 
 const KITCHEN = 1;
 const BAR = 3;
+const TAVERN = 4;
 
 describe('canRegister', () => {
   const staffInKitchen = {
@@ -27,9 +28,9 @@ describe('canRegister', () => {
   it('lets a manager register staff and managers in their own department', () => {
     const manager = { roleName: 'manager', departmentId: KITCHEN };
     expect(canRegister(manager, staffInKitchen)).toBe(true);
-    expect(canRegister(manager, { ...staffInKitchen, roleName: 'manager' })).toBe(
-      true,
-    );
+    expect(
+      canRegister(manager, { ...staffInKitchen, roleName: 'manager' }),
+    ).toBe(true);
   });
 
   it('stops a manager outside their department or above their level', () => {
@@ -45,12 +46,45 @@ describe('canRegister', () => {
     ).toBe(false);
   });
 
+  it('lets a chef or sous chef also register tavern staff', () => {
+    const tavernStaff = {
+      ...staffInKitchen,
+      departmentId: TAVERN,
+      positionDepartmentId: TAVERN,
+    };
+    for (const positionName of ['Chef', 'Sous Chef']) {
+      const chef = { roleName: 'manager', departmentId: KITCHEN, positionName };
+      expect(canRegister(chef, tavernStaff)).toBe(true);
+      expect(canRegister(chef, { ...tavernStaff, departmentId: BAR })).toBe(
+        false,
+      );
+    }
+  });
+
+  it('does not give tavern registration to other managers', () => {
+    const manager = {
+      roleName: 'manager',
+      departmentId: BAR,
+      positionName: 'Head Barman',
+    };
+    expect(
+      canRegister(manager, {
+        ...staffInKitchen,
+        departmentId: TAVERN,
+        positionDepartmentId: TAVERN,
+      }),
+    ).toBe(false);
+  });
+
   it('stops staff and storekeepers', () => {
     expect(
       canRegister({ roleName: 'staff', departmentId: KITCHEN }, staffInKitchen),
     ).toBe(false);
     expect(
-      canRegister({ roleName: 'storekeeper', departmentId: null }, staffInKitchen),
+      canRegister(
+        { roleName: 'storekeeper', departmentId: null },
+        staffInKitchen,
+      ),
     ).toBe(false);
   });
 });

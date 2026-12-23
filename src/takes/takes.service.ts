@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { findBatchStock } from '../batches/batches.js';
@@ -12,7 +13,7 @@ import { PlaceAreaDto } from '../places/place-area.dto.js';
 import { findWorker } from '../places/worker.js';
 import { StorageAreaItemDto } from '../storage-areas/dto/storage-area-item.dto.js';
 import { StorageAreasService } from '../storage-areas/storage-areas.service.js';
-import { CreateTakeDto } from './dto/create-take.dto.js';
+import { CreateTakeDto, ScannedTakeDto } from './dto/create-take.dto.js';
 import { fitToStock, toPackages } from './take-rules.js';
 
 @Injectable()
@@ -56,6 +57,31 @@ export class TakesService {
       throw new ForbiddenException();
     }
     return this.storageAreas.findItems(areaCode, undefined, place.id);
+  }
+
+  async findBarcode(code: string): Promise<ScannedTakeDto> {
+    const barcode = await this.prisma.barcode.findUnique({
+      where: { code },
+      select: {
+        amount: true,
+        itemVariant: {
+          select: {
+            code: true,
+            item: {
+              select: { defaultStorage: { select: { code: true } } },
+            },
+          },
+        },
+      },
+    });
+    if (!barcode) {
+      throw new NotFoundException();
+    }
+    return {
+      code: barcode.itemVariant.code,
+      amount: Number(barcode.amount),
+      areaCode: barcode.itemVariant.item.defaultStorage.code,
+    };
   }
 
   async create(userId: number, { lines }: CreateTakeDto): Promise<void> {
@@ -126,7 +152,11 @@ export class TakesService {
           return this.reject(index, 'amount', 'validation.not_enough_stock');
         }
         stock.set(key, available - taken);
-        return takeFromBatches(batches.get(key) ?? [], taken).map((part) => ({
+        return takeFromBatches(
+          batches.get(key) ?? [],
+          taken,
+          line.expiresOn ? new Date(line.expiresOn) : undefined,
+        ).map((part) => ({
           itemVariantId: variant.id,
           type: 'take',
           quantity: -part.quantity,

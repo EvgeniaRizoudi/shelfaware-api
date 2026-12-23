@@ -11,10 +11,21 @@ export function byExpiry(a: BatchStock, b: BatchStock) {
   return (a.expiresOn?.getTime() ?? 0) - (b.expiresOn?.getTime() ?? 0);
 }
 
-export function takeFromBatches(batches: BatchStock[], wanted: number) {
+// a batch picked by the cook (scanned expiry date) goes first, then FEFO
+export function takeFromBatches(
+  batches: BatchStock[],
+  wanted: number,
+  pickedExpiry?: Date,
+) {
   const parts: { batchId: number | null; quantity: number }[] = [];
   let left = wanted;
-  for (const batch of [...batches].sort(byExpiry)) {
+  const isPicked = (batch: BatchStock) =>
+    pickedExpiry !== undefined &&
+    batch.expiresOn?.getTime() === pickedExpiry.getTime();
+  const ordered = [...batches].sort(
+    (a, b) => Number(isPicked(b)) - Number(isPicked(a)) || byExpiry(a, b),
+  );
+  for (const batch of ordered) {
     if (left <= TOLERANCE) break;
     const quantity = Math.min(batch.quantity, left);
     if (quantity <= TOLERANCE) continue;

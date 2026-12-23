@@ -14,7 +14,7 @@ import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { PlaceAreaDto } from '../places/place-area.dto.js';
 import { StorageAreaItemDto } from '../storage-areas/dto/storage-area-item.dto.js';
-import { CreateTakeDto } from './dto/create-take.dto.js';
+import { CreateTakeDto, ScannedTakeDto } from './dto/create-take.dto.js';
 import { TakesService } from './takes.service.js';
 
 @Controller('takes')
@@ -37,6 +37,12 @@ export class TakesController {
     @Req() req: Request,
   ): Promise<StorageAreaItemDto[]> {
     return this.takes.findItems(req.session.userId!, code, place);
+  }
+
+  @Get('barcodes/:code')
+  @ApiOkResponse({ type: ScannedTakeDto })
+  findBarcode(@Param('code') code: string): Promise<ScannedTakeDto> {
+    return this.takes.findBarcode(code);
   }
 
   @Post()

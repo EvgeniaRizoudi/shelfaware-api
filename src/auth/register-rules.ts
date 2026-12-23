@@ -1,6 +1,16 @@
-import { DEPARTMENT_ROLES, ROLE_NAME, RoleName } from '../roles/role-names.js';
+import {
+  DEPARTMENT_ROLES,
+  ROLE_NAME,
+  RoleName,
+  TAVERN_DEPARTMENT_ID,
+  TAVERN_REGISTRAR_POSITIONS,
+} from '../roles/role-names.js';
 
-type Registrar = { roleName: string; departmentId: number | null };
+type Registrar = {
+  roleName: string;
+  departmentId: number | null;
+  positionName?: string;
+};
 type NewUser = {
   roleName: string;
   departmentId: number | null;
@@ -16,11 +26,19 @@ export function canRegister(registrar: Registrar, newUser: NewUser) {
   if (registrar.roleName === ROLE_NAME.ADMIN) {
     return true;
   }
+  if (
+    registrar.roleName !== ROLE_NAME.MANAGER ||
+    !needsDepartment(newUser.roleName) ||
+    registrar.departmentId === null
+  ) {
+    return false;
+  }
+  const isTavernRegistrar = TAVERN_REGISTRAR_POSITIONS.includes(
+    registrar.positionName ?? '',
+  );
   return (
-    registrar.roleName === ROLE_NAME.MANAGER &&
-    needsDepartment(newUser.roleName) &&
-    registrar.departmentId !== null &&
-    newUser.departmentId === registrar.departmentId
+    newUser.departmentId === registrar.departmentId ||
+    (isTavernRegistrar && newUser.departmentId === TAVERN_DEPARTMENT_ID)
   );
 }
 

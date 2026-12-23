@@ -28,4 +28,24 @@ describe('takeFromBatches', () => {
       { batchId: 1, quantity: 1 },
     ]);
   });
+
+  it('takes from the picked batch first, then the first to expire', () => {
+    const batches = [batch(1, 10, 2), batch(2, 15, 3), batch(3, 20, 4)];
+    expect(
+      takeFromBatches(batches, 4, new Date(Date.UTC(2026, 11, 20))),
+    ).toEqual([{ batchId: 3, quantity: 4 }]);
+    const more = [batch(1, 10, 2), batch(2, 15, 3), batch(3, 20, 1)];
+    expect(takeFromBatches(more, 4, new Date(Date.UTC(2026, 11, 20)))).toEqual([
+      { batchId: 3, quantity: 1 },
+      { batchId: 1, quantity: 2 },
+      { batchId: 2, quantity: 1 },
+    ]);
+  });
+
+  it('falls back to first to expire when the picked date has no stock', () => {
+    const batches = [batch(1, 10, 2), batch(2, 15, 3)];
+    expect(
+      takeFromBatches(batches, 1, new Date(Date.UTC(2026, 11, 28))),
+    ).toEqual([{ batchId: 1, quantity: 1 }]);
+  });
 });

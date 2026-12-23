@@ -52,7 +52,11 @@ export class AuthService {
       }),
       this.prisma.user.findUnique({
         where: { id: registrarId },
-        select: { departmentId: true, role: { select: { name: true } } },
+        select: {
+          departmentId: true,
+          role: { select: { name: true } },
+          position: { select: { name: true } },
+        },
       }),
     ]);
     if (!registrar) {
@@ -85,6 +89,7 @@ export class AuthService {
         {
           roleName: registrar.role.name,
           departmentId: registrar.departmentId,
+          positionName: registrar.position?.name,
         },
         newUser,
       )
