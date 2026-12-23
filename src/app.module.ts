@@ -10,6 +10,7 @@ import { StorageAreasModule } from './storage-areas/storage-areas.module.js';
 import { TakesModule } from './takes/takes.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
+import { RunningLowModule } from './running-low/running-low.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,6 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TakesModule,
     OrdersModule,
     DeliveriesModule,
+    RunningLowModule,
   ],
 })
 export class AppModule {}

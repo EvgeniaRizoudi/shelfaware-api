@@ -83,6 +83,12 @@ export class DeliveriesService {
           },
         });
       }
+      const receivedIds = [...totals]
+        .filter(([, quantity]) => quantity > 0)
+        .map(([itemVariantId]) => itemVariantId);
+      await tx.runningLowFlag.deleteMany({
+        where: { itemVariantId: { in: receivedIds } },
+      });
     });
   }
 }

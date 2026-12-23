@@ -28,6 +28,7 @@ model User {
   createdAt      DateTime        @default(now())
   stockMovements StockMovement[]
   orders         Order[]
+  runningLowFlags RunningLowFlag[]
 }
 
 model Department {
@@ -180,6 +181,7 @@ model ItemVariant {
   orderLines      OrderLine[]
   barcodes        Barcode[]
   batches         Batch[]
+  runningLowFlag RunningLowFlag?
 }
 
 model Supplier {
@@ -296,6 +298,16 @@ model Barcode {
   itemVariantId Int
   itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
   amount        Decimal     @db.Decimal(10, 3)
+}
+
+// one per product, gone once it is delivered again
+model RunningLowFlag {
+  id            Int         @id @default(autoincrement())
+  itemVariantId Int         @unique
+  itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id])
+  createdAt     DateTime    @default(now())
 }
 
 model Batch {

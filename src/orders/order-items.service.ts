@@ -18,7 +18,7 @@ import { orderType } from './order-rules.js';
 
 const SHELF_LOW_PACKAGES = 1;
 // the F&B Manager's own list holds everything, so it does not narrow anything
-const IGNORED_SUGGESTION_POSITION = 'F&B Manager';
+export const IGNORED_SUGGESTION_POSITION = 'F&B Manager';
 
 const variantSelect = {
   id: true,
@@ -93,8 +93,9 @@ export class OrderItemsService {
       areaCode,
       requested,
     );
-    const [stock, ordered] = await Promise.all([
+    const [stock, flags, ordered] = await Promise.all([
       this.findStock(place.id),
+      this.prisma.runningLowFlag.findMany({ select: { itemVariantId: true } }),
       this.prisma.orderLine.findMany({
         where: {
           order: {
@@ -107,10 +108,13 @@ export class OrderItemsService {
       }),
     ]);
     const orderedIds = new Set(ordered.map((line) => line.itemVariantId));
+    const flaggedIds = new Set(flags.map((flag) => flag.itemVariantId));
 
     const variants = await this.prisma.itemVariant.findMany({
       where: {
-        id: { in: [...new Set([...stock.keys(), ...orderedIds])] },
+        id: {
+          in: [...new Set([...stock.keys(), ...orderedIds, ...flaggedIds])],
+        },
         item: { defaultStorageId: areaId },
       },
       orderBy: [{ item: { nameEn: 'asc' } }, { code: 'asc' }],
@@ -139,9 +143,14 @@ export class OrderItemsService {
       departmentItems = new Set(rows.map((row) => row.code));
     }
 
+    // flagged by a person counts like low stock
+    const flaggedCodes = new Set(
+      variants.filter((v) => flaggedIds.has(v.id)).map((v) => v.code),
+    );
     const low = items.filter(
       (item) =>
-        item.isLow && (!departmentItems || departmentItems.has(item.code)),
+        (item.isLow || flaggedCodes.has(item.code)) &&
+        (!departmentItems || departmentItems.has(item.code)),
     );
     const lowCodes = new Set(low.map((item) => item.code));
     const orderedCodes = new Set(
